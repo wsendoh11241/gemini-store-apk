@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Store543" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">#141f46</item>
+    </style>
+</resources>

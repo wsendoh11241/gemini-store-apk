@@ -1,0 +1,1 @@
+-keepclassmembers class com.store543.tv.MainActivity$AndroidBridge { *; }

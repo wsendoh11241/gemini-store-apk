@@ -1,0 +1,49 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.store543.tv'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.geministore.tv"
+        minSdk 21
+        targetSdk 34
+
+        def verCode = project.hasProperty('APP_VERSION_CODE') && project.property('APP_VERSION_CODE').toString().isInteger()
+            ? project.property('APP_VERSION_CODE').toString().toInteger() : 1
+        def verName = project.hasProperty('APP_VERSION_NAME') && project.property('APP_VERSION_NAME').toString().trim()
+            ? project.property('APP_VERSION_NAME').toString().trim() : "1.0.0"
+        def customUrl = project.hasProperty('STORE_URL') && project.property('STORE_URL').toString().trim()
+            ? project.property('STORE_URL').toString().trim() : "http://99320.168ro.top:57777"
+        def customAppName = project.hasProperty('APP_NAME') && project.property('APP_NAME').toString().trim()
+            ? project.property('APP_NAME').toString().trim() : "Gemini Store"
+
+        versionCode verCode
+        versionName verName
+
+        resValue "string", "app_name", customAppName
+        buildConfigField "String", "DEFAULT_STORE_URL", "\"${customUrl.replace('"', '')}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
+
+dependencies {
+    implementation 'androidx.appcompat:appcompat:1.6.1'
+}
