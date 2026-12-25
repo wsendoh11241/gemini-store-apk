@@ -1,6 +1,8 @@
 package com.store543.tv;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.pm.PackageManager;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
 import android.os.Environment;
@@ -43,7 +45,9 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private String currentStoreUrl = "";
+    private static final int REQ_WRITE_STORAGE = 1001;
     private volatile boolean isDownloading = false;
+    private String pendingDlUrl, pendingDlUa, pendingDlCd, pendingDlMime, pendingDlName;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -325,21 +329,58 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void downloadGeneralFile(String url, String userAgent, String contentDisposition, String mimetype, String filename) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                pendingDlUrl = url;
+                pendingDlUa = userAgent;
+                pendingDlCd = contentDisposition;
+                pendingDlMime = mimetype;
+                pendingDlName = filename;
+                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_WRITE_STORAGE);
+                return;
+            }
+        }
+        enqueueGeneralDownload(url, userAgent, contentDisposition, mimetype, filename, true);
+    }
+
+    private void enqueueGeneralDownload(String url, String userAgent, String contentDisposition, String mimetype, String filename, boolean usePublicDir) {
         try {
             DownloadManager.Request req = new DownloadManager.Request(Uri.parse(url));
-            req.setMimeType(mimetype);
+            if (mimetype != null && !mimetype.isEmpty()) req.setMimeType(mimetype);
             if (userAgent != null) req.addRequestHeader("User-Agent", userAgent);
             req.setTitle(filename);
             req.setDescription("正在下載檔案...");
             req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-            req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            if (usePublicDir) {
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
+            } else {
+                req.setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, filename);
+            }
             DownloadManager dm = (DownloadManager) getSystemService(DOWNLOAD_SERVICE);
             if (dm != null) {
                 dm.enqueue(req);
-                Toast.makeText(MainActivity.this, "開始下載檔案（將存至 Download 資料夾）：" + filename, Toast.LENGTH_LONG).show();
+                String dirHint = usePublicDir ? "Download 資料夾" : "App 專屬下載資料夾";
+                Toast.makeText(MainActivity.this, "開始下載檔案（將存至 " + dirHint + "）：" + filename, Toast.LENGTH_LONG).show();
+            }
+        } catch (SecurityException se) {
+            if (usePublicDir) {
+                enqueueGeneralDownload(url, userAgent, contentDisposition, mimetype, filename, false);
+            } else {
+                Toast.makeText(MainActivity.this, "檔案下載失敗：" + se.getMessage(), Toast.LENGTH_LONG).show();
             }
         } catch (Exception e) {
             Toast.makeText(MainActivity.this, "檔案下載失敗：" + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_WRITE_STORAGE && pendingDlUrl != null) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            String u = pendingDlUrl, ua = pendingDlUa, cd = pendingDlCd, m = pendingDlMime, n = pendingDlName;
+            pendingDlUrl = null;
+            enqueueGeneralDownload(u, ua, cd, m, n, granted);
         }
     }
 
